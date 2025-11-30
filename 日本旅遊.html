@@ -1,0 +1,735 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html>
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta http-equiv="Content-Style-Type" content="text/css">
+  <title></title>
+  <meta name="Generator" content="Cocoa HTML Writer">
+  <meta name="CocoaVersion" content="2685.2">
+  <style type="text/css">
+    p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica}
+    p.p2 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica; min-height: 14.0px}
+  </style>
+</head>
+<body>
+<p class="p1">import React, { useState, useEffect, useMemo, useRef } from 'react';</p>
+<p class="p1">import {<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>Plane, MapPin, Utensils, Camera, Train, ShoppingBag,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>Moon, Sun, CloudSun, Umbrella, CheckCircle2, Circle,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>Home, Clock, ExternalLink, Map, Coffee, Calculator,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>StickyNote, Snowflake, ArrowRightLeft, Trash2, Plus,</p>
+<p class="p1"><span class="Apple-converted-space">  </span>AlertTriangle, Route, X, MapPinOff, Ticket, Heart,<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>Sparkles, Send, Bot, Loader2</p>
+<p class="p1">} from 'lucide-react';</p>
+<p class="p2"><br></p>
+<p class="p1">// --- Configuration Data ---</p>
+<p class="p1">const TRIP_START_DATE = '2025-12-12T00:00:00'; // 旅程開始日期 (日本時間)</p>
+<p class="p1">const TIME_OFFSET = 1; // 日本比台灣快 1 小時</p>
+<p class="p2"><br></p>
+<p class="p1">// --- Gemini API Configuration ---</p>
+<p class="p1">const apiKey = ""; // API Key will be injected by the environment</p>
+<p class="p2"><br></p>
+<p class="p1">// --- Accommodation Details (住宿資訊與優化路線查詢地址) ---</p>
+<p class="p1">const AIRBNB_HOME = {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>title: '🏠 Airbnb (上野御徒町)',</p>
+<p class="p1"><span class="Apple-converted-space">    </span>mapUrl: 'https://maps.app.goo.gl/DuxkRYtCaBAgpAh27',<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>routeQuery: '1 Chome-4-13 Kojima, Taito City, Tokyo 111-0056, Japan',<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>icon: &lt;Home /&gt;,</p>
+<p class="p1"><span class="Apple-converted-space">    </span>type: 'home',</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">// --- Data Structures ---</p>
+<p class="p1">const weatherForecast = [</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{ date: '12/12', day: '週五', temp: '8°C - 13°C', condition: 'sunny', icon: &lt;Sun className="w-6 h-6 text-yellow-400" /&gt;, note: "注意：日本時間比台灣快1小時！" },</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{ date: '12/13', day: '週六', temp: '7°C - 12°C', condition: 'cloudy', icon: &lt;CloudSun className="w-6 h-6 text-gray-200" /&gt;, note: "今天行程緊湊，建議提早出發築地市場。" },</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{ date: '12/14', day: '週日', temp: '6°C - 11°C', condition: 'sunny', icon: &lt;Sun className="w-6 h-6 text-yellow-400" /&gt;, note: "豪德寺人潮較多，請預留拍照時間。" },</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{ date: '12/15', day: '週一', temp: '5°C - 10°C', condition: 'sunny', icon: &lt;Sun className="w-6 h-6 text-orange-400" /&gt;, note: "鎌倉海邊風大，請務必多穿保暖衣物！" },</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{ date: '12/16', day: '週二', temp: '6°C - 12°C', condition: 'cloudy', icon: &lt;CloudSun className="w-6 h-6 text-gray-200" /&gt;, note: "回程日，再次檢查護照與行李限重。" },</p>
+<p class="p1">];</p>
+<p class="p2"><br></p>
+<p class="p1">const scheduleData = [</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{ date: '12/12 (五)', title: '入境・晴空塔・淺草', items: [</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '04:30', title: '桃園機場第一航廈集合', type: 'transport', desc: '五天四夜開始！請確認護照、托運行李。台灣虎航IT200 06:35起飛。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=桃園機場第一航廈', icon: &lt;Plane /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '10:35', title: '抵達成田機場第二航廈', type: 'transport', desc: '出海關、領行李。前往 Skyliner 售票處劃位 12/16(二) 回程車票。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=成田機場第二航廈', icon: &lt;Plane /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '11:30', title: 'Skyliner 往京成上野', type: 'transport', desc: '⏱️ 車程約 41 分鐘。在成田機場第二航廈站 (Narita Airport Terminal 2-3 Station) 搭乘。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=京成上野站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '12:10', ...AIRBNB_HOME, title: '🏠 抵達並安置行李', desc: '抵達上野御徒町住宿點，放置行李並確認入住細節。步行約 20 分鐘。' },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '13:15', title: '午餐：房家燒肉', type: 'food', desc: '一頭牛燒肉 (上野六丁目店)，營業時間 11:00-23:00。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=房家燒肉+上野六丁目店', icon: &lt;Utensils /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '14:15', title: '前往晴空塔 (交通)', type: 'transport', desc: '🚇 東京Metro 銀座線(上野廣小路) → 淺草線(淺草站) → (押上站)。⏱️ 車程約 25 min。【開始使用72小時地鐵票】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=押上站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '14:50', title: '晴空塔 (Skytree)', type: 'sightseeing', desc: '逛 Solamachi 百貨 (10:00-21:00)，15:00 上景觀區拍照。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=東京晴空塔+Solamachi', icon: &lt;MapPin /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '16:30', title: '前往淺草 (交通)', type: 'walk', desc: '🚶 步行經隅田川步道 (SUMIDA RIVER WALK) 走鐵道旁步道回淺草，約 23 min。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=SUMIDA+RIVER+WALK', icon: &lt;Map /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '17:00', title: '淺草寺 &amp; 仲見世通', type: 'sightseeing', desc: '參觀雷門，逛仲見世通 (抹茶茶和和、吉備糰子、炸豬肉餅)，並到淺草觀光中心看夜景 (17:00關)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=淺草寺雷門', icon: &lt;Moon /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '18:30', title: '前往上野 (交通)', type: 'transport', desc: '🚇 東京Metro 銀座線(淺草站) → (上野廣小路)。⏱️ 車程約 10 min。【使用72小時地鐵票】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=上野廣小路站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '19:00', title: '阿美橫丁', type: 'shopping', desc: '晚餐：鴨to蔥 或 肉的大山 (自選)。逛二木の菓子、藥妝店 (OS Drug, 大國, SUGI)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=阿美橫丁', icon: &lt;ShoppingBag /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '22:00', ...AIRBNB_HOME, title: '🏠 回到住宿休息', type: 'rest', desc: '回到 Airbnb 休息，養足精神。' },</p>
+<p class="p1"><span class="Apple-converted-space">  </span>]},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{ date: '12/13 (六)', title: '築地・銀座・六本木', items: [</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '06:30', ...AIRBNB_HOME, title: '🏠 起床準備', type: 'rest', desc: '在 Airbnb 梳洗、整理行李。' },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '06:30', title: '前往築地市場 (交通)', type: 'transport', desc: '🚇 日比谷線(仲御徒町站) → (築地站)。⏱️ 車程約 30 min。【使用72小時地鐵票】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=築地站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '07:00', title: '築地市場 早餐', type: 'food', desc: '築地場外市場，必吃：丸武玉子燒、築地山長玉子燒、海鮮丼、丸豐御飯糰屋 (週六人多需提早)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=築地場外市場', icon: &lt;Utensils /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '08:45', title: '前往東京車站 (交通)', type: 'transport', desc: '🚇 日比谷線(築地站) → (銀座站) 換乘 丸之內線 → (東京站)。【使用72小時地鐵票】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=東京車站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '09:00', title: '東京車站', type: 'camera', desc: '丸之內廣場拍照，感受歐式建築風格。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=東京車站丸之內站前廣場', icon: &lt;Camera /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '09:30', title: '東京駅一番街', type: 'shopping', desc: '購買日本甜點伴手禮地下街 (10:00-20:00)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=東京駅一番街', icon: &lt;ShoppingBag /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '11:00', title: '銀座逛街', type: 'shopping', desc: '無印良品 銀座旗艦店、3COINS、UNIQLO 銀座、GU。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=無印良品+銀座', icon: &lt;ShoppingBag /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '12:00', title: '午餐：銀座豬排', type: 'food', desc: '選擇：梅林 (11:30-21:00) 或 はせ川 (11:30-14:30)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=銀座+梅林豬排', icon: &lt;Utensils /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '14:30', title: '前往東京鐵塔 (交通)', type: 'transport', desc: '🚇 日比谷線(銀座) → (神谷町)。⏱️ 車程約 16 min。【使用72小時地鐵票】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=神谷町站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '15:00', title: '東京鐵塔', type: 'camera', desc: '在赤羽橋站或芝公園尋找最佳角度拍照。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=芝公園+東京鐵塔', icon: &lt;Camera /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '16:00', title: '麻布台之丘 / 六本木', type: 'sightseeing', desc: '逛麻布台之丘，尋找 HARBS 享用甜點 (麻布台之丘店)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=麻布台之丘', icon: &lt;MapPin /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '18:00', title: '晚餐：SHAKE SHACK', type: 'food', desc: 'SHAKE SHACK 六本木店 (備案：麥當勞)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=Shake+Shack+Roppongi', icon: &lt;Utensils /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '21:00', title: '六本木櫸坂通點燈', type: 'night', desc: '欣賞櫸坂通 (Keyakizaka) 的華麗聖誕點燈夜景。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=六本木櫸坂通', icon: &lt;Moon /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '22:00', title: '回上野 (交通)', type: 'transport', desc: '🚇 日比谷線(六本木) → (仲御徒町站)。⏱️ 車程約 45 min。【使用72小時地鐵票】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=仲御徒町站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '23:00', ...AIRBNB_HOME, title: '🏠 回到住宿休息', type: 'rest', desc: '回到 Airbnb 休息。' },</p>
+<p class="p1"><span class="Apple-converted-space">  </span>]},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{ date: '12/14 (日)', title: '豪德寺・澀谷・新宿', items: [</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '06:30', ...AIRBNB_HOME, title: '🏠 起床準備', type: 'rest', desc: '在 Airbnb 梳洗、整理行李，準備出發。' },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '06:40', title: '前往早餐 (交通)', type: 'transport', desc: '🚇 大江戶線(新御徒町車站) → (上野御徒町車站)。⏱️ 1站約 12 min。【使用72小時地鐵票】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=上野御徒町站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '07:00', title: '早餐：客美多', type: 'food', desc: 'Komeda Coffee 上野廣小路店，享用日式早餐。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=Komeda+Coffee+Ueno+Hirokoji', icon: &lt;Coffee /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '08:00', title: '前往豪德寺 (交通)', type: 'transport', desc: '🚇 千代田線(湯島) → 小田急(代代木上原站) → (豪德寺車站)。⏱️ 約 54 min。【使用72小時地鐵票 + 小田急線 Suica】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=豪德寺站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '08:40', title: '豪德寺', type: 'camera', desc: '招財貓神社，開放時間 06:00-17:00。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=豪德寺', icon: &lt;Camera /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '10:00', title: '前往下北澤 (交通)', type: 'transport', desc: '🚃 東急世田谷線(豪德寺車站) → (下北澤)。⏱️ 約 11 min。【東急世田谷線 Suica】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=下北澤站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '11:30', title: '午餐：下北澤文字燒', type: 'food', desc: '月島もんじゃ たまとや (下北沢店)。備案：Oishii Curry。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=月島もんじゃ+たまとや+下北沢', icon: &lt;Utensils /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '13:40', title: '前往澀谷 (交通)', type: 'transport', desc: '🚃 京王井之頭線(下北澤) → (澀谷車站)。⏱️ 約 3 min。【京王井之頭線 Suica】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=澀谷站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '14:00', title: '澀谷逛街', type: 'shopping', desc: 'Shibuya Sky、Loft、Parco、潮流服飾店。步行至原宿 (niko and, NUMBER SUGAR)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=SHIBUYA+SKY', icon: &lt;ShoppingBag /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '16:00', title: '原宿', type: 'shopping', desc: '竹下通商店街、表參道之丘、WEGO。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=竹下通', icon: &lt;ShoppingBag /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '18:00', title: '前往新宿 (交通)', type: 'transport', desc: '🚇 副都心線(明治神宮前) → (新宿三丁目)。⏱️ 約 11 min。【使用72小時地鐵票】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=新宿三丁目站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '19:00', title: '晚餐：AFURI 辛紅', type: 'food', desc: 'AFURI辛紅 新宿 (位於 SUBNADE 地下街)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=AFURI+辛紅+新宿', icon: &lt;Utensils /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '20:00', title: 'BicCamera 新宿東口店', type: 'shopping', desc: '最後一站採買電器、藥妝，營業時間 10:00-22:00。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=BicCamera+新宿東口', icon: &lt;ShoppingBag /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '22:00', title: '回上野 (交通)', type: 'transport', desc: '🚇 大江戶線(新宿西口) → (新御徒町車站)。⏱️ 約 32 min。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=新御徒町站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '23:00', ...AIRBNB_HOME, title: '🏠 回住宿休息', type: 'rest', desc: '回上野，休息。' },</p>
+<p class="p1"><span class="Apple-converted-space">  </span>]},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{ date: '12/15 (一)', title: '鎌倉・江之島', items: [</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '06:00', ...AIRBNB_HOME, title: '🏠 起床準備 &amp; 整理', type: 'rest', desc: '在 Airbnb 梳洗、整理行李，準備遠征鎌倉。' },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '06:40', title: '前往大船站 (交通)', type: 'transport', desc: 'JR京濱東北線(御徒町站)→(新橋)轉JR東海道本線→(大船) 約1小時13分鐘。【JR Suica】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=JR御徒町站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '08:00', title: '早餐：麥當勞大船店', type: 'food', desc: '大船站前，營業時間 24h。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=McDonalds+Ofuna', icon: &lt;Coffee /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '08:45', title: '前往鎌倉高校前 (交通)', type: 'transport', desc: '【買江之島電鐵一日票】。湘南單軌(大船)→(湘南江之島)轉江之島電鐵線→(鎌倉高校前)約35分。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=湘南單軌電車+大船站', icon: &lt;Ticket /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '09:30', title: '鎌倉高校前', type: 'camera', desc: '灌籃高手經典平交道拍照點 (預計停留 15m)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=鎌倉高校前駅', icon: &lt;Camera /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '09:45', title: '步行至七里濱', type: 'walk', desc: '🚶 走路約 13 分鐘。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=七里濱+Shichirigahama', icon: &lt;Map /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '10:00', title: '七里濱海灘', type: 'camera', desc: '【海邊沙灘拍富士山】景色 (預計停留 15m)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=七里濱+海灘', icon: &lt;Camera /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '10:15', title: '前往鎌倉站 (交通)', type: 'transport', desc: '🚃 江之島電鐵線(七里濱)→(鎌倉)走25分約42分。【用江之島電鐵一日票】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=江之島電鐵線+七里濱站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '11:00', title: '錢洗弁財天宇賀福神社', type: 'sightseeing', desc: '洗錢神社，祈求財運 (預計停留 30m)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=錢洗弁財天宇賀福神社', icon: &lt;Heart /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '11:30', title: '步行至小町通', type: 'walk', desc: '🚶 步行約 25 分鐘。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=鎌倉小町通商店街', icon: &lt;Map /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '11:55', title: '鎌倉小町通商店街', type: 'shopping', desc: '必吃：Giraffa咖哩麵包、鎌倉茶々。順道經過鶴岡八幡宮。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=鎌倉小町通商店街', icon: &lt;ShoppingBag /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '12:00', title: '午餐：小町通小吃', type: 'food', desc: '在商店街享用午餐 (預留 1h30m)。推薦：ともや鎌倉小町店。備案：Windera Cafe / Cafe Yoridocoro', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=ともや鎌倉小町店', icon: &lt;Utensils /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '13:30', title: '前往江之島 (交通)', type: 'transport', desc: '🚃 江之島電鐵線(鎌倉)→(江之島) 約 25 分鐘。【用江之島電鐵一日票】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=江之島電鐵線+鎌倉站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '14:10', title: '江之島', type: 'sightseeing', desc: '江之島大橋、弁財天商店街 (章魚餅、女夫饅頭)、江島神社、海蠟燭展望燈塔、岩屋。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=江之島', icon: &lt;MapPin /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '15:30', title: '魚見亭 (江之島)', type: 'food', desc: '海景餐廳，欣賞江之島的海岸景色。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=魚見亭+江之島', icon: &lt;Utensils /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '17:30', title: '前往東京車站 (交通)', type: 'transport', desc: '🚃 江之島電鐵線(江之島)→(藤澤車站) 轉 JR東海道本線 → (東京車站) 約1小時11分。【JR Suica】', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=江之島站', icon: &lt;Train /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '19:00', title: '丸之內點燈', type: 'night', desc: '回到東京車站，欣賞丸之內仲通的聖誕點燈 (2025)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=丸之內仲通', icon: &lt;Moon /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '22:00', ...AIRBNB_HOME, title: '🏠 回到住宿休息', type: 'rest', desc: '回到 Airbnb，整理行李準備隔日退房。', icon: &lt;Home /&gt;},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>]},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{ date: '12/16 (二)', title: '返台', items: [</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '06:00', ...AIRBNB_HOME, title: '🏠 起床準備', type: 'rest', desc: '整理行李，退房。' },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '06:30', title: '早餐', type: 'food', desc: '超商買早餐。', icon: &lt;Coffee /&gt;},</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '07:00', ...AIRBNB_HOME, title: '🏠 辦理退房手續', type: 'rest', desc: '最後檢查護照、行李，完成退房。步行至京成上野站 (約21分)。' },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">        </span>time: '07:40',<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">        </span>title: 'Skyliner 往機場',<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">        </span>type: 'transport',<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">        </span>desc: '⏱️ 車程約 41 分鐘。08:25 抵達成田二航，使用已更新的 Google Maps 連結。',<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">        </span>mapUrl: 'https://maps.app.goo.gl/Sj88joWC4LkQFnKK9?g_st=ipc',<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">        </span>icon: &lt;Train /&gt;<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>},</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '08:25', title: '抵達成田機場', type: 'transport', desc: '辦理登機手續、通關。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=成田機場第二航廈', icon: &lt;Plane /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '09:00', title: '成田機場 免稅店', type: 'shopping', desc: '在免稅店採買伴手禮，如 Tokyo Rich Cheesecake、LeTAO、NY Perfect Cheese、東京香蕉布蕾塔。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=成田機場第二航廈+免稅店', icon: &lt;ShoppingBag /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ time: '11:25', title: 'IT201 起飛', type: 'transport', desc: '搭乘台灣虎航 IT201 飛往桃園 (預計 14:45 抵達)。', mapUrl: 'https://www.google.com/maps/search/?api=1&amp;query=桃園機場第一航廈', icon: &lt;Plane /&gt; },</p>
+<p class="p1"><span class="Apple-converted-space">  </span>]},</p>
+<p class="p1">];</p>
+<p class="p2"><br></p>
+<p class="p1">// --- Utility Functions ---</p>
+<p class="p1">const getIconColor = (type) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>switch (type) {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>case 'transport': return 'bg-blue-100 text-blue-700';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>case 'food': return 'bg-orange-100 text-orange-700';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>case 'sightseeing': return 'bg-green-100 text-green-700';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>case 'shopping': return 'bg-pink-100 text-pink-700';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>case 'night': return 'bg-purple-100 text-purple-700';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>case 'rest': return 'bg-gray-100 text-gray-700';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>case 'camera': return 'bg-yellow-100 text-yellow-800';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>case 'walk': return 'bg-emerald-100 text-emerald-700';</p>
+<p class="p1"><span class="Apple-converted-space">    </span>case 'ticket': return 'bg-cyan-100 text-cyan-700';<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>case 'heart': return 'bg-red-200 text-red-700';<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>case 'home': return 'bg-slate-200 text-gray-800 border-slate-300';<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>default: return 'bg-gray-100 text-gray-700';</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">const getDayIndexByDate = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const now = new Date();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const utc = now.getTime() + (now.getTimezoneOffset() * 60000);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const japanTime = new Date(utc + (3600000 * (9)));<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const start = new Date(TRIP_START_DATE);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const diffTime = japanTime.getTime() - start.getTime();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));</p>
+<p class="p2"><span class="Apple-converted-space">  </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>if (diffDays &lt; 0) return 0;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>if (diffDays &gt;= scheduleData.length) return scheduleData.length - 1;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>return diffDays;</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">// --- Gemini API Handler ---</p>
+<p class="p1">const callGeminiAPI = async (prompt) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const systemPrompt = `你是一位專業的東京旅遊導遊 AI，正在協助一位台灣旅客進行 2025/12/12-12/16 的東京聖誕之旅。</p>
+<p class="p2"><span class="Apple-converted-space">  </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>行程摘要：</p>
+<p class="p1"><span class="Apple-converted-space">  </span>- Day 1: 上野、晴空塔、淺草 (住上野御徒町 Airbnb)</p>
+<p class="p1"><span class="Apple-converted-space">  </span>- Day 2: 築地市場、銀座、東京鐵塔、六本木 (晚餐: SHAKE SHACK)</p>
+<p class="p1"><span class="Apple-converted-space">  </span>- Day 3: 豪德寺、下北澤、澀谷、新宿 (晚餐: AFURI 辛紅)</p>
+<p class="p1"><span class="Apple-converted-space">  </span>- Day 4: 鎌倉、江之島 (湘南單軌、江之電、洗錢神社、丸之內點燈)</p>
+<p class="p1"><span class="Apple-converted-space">  </span>- Day 5: Skyliner 回成田機場</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>回答原則：</p>
+<p class="p1"><span class="Apple-converted-space">  </span>1. 請用繁體中文回答。</p>
+<p class="p1"><span class="Apple-converted-space">  </span>2. 回答要簡潔實用，適合手機閱讀。</p>
+<p class="p1"><span class="Apple-converted-space">  </span>3. 如果使用者問到行程相關問題，請參考上述行程。</p>
+<p class="p1"><span class="Apple-converted-space">  </span>4. 可以協助翻譯日文菜單或簡單對話。</p>
+<p class="p1"><span class="Apple-converted-space">  </span>5. 語氣要有聖誕節的歡樂氣氛 🎄。`;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>try {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const response = await fetch(url, {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>method: 'POST',</p>
+<p class="p1"><span class="Apple-converted-space">      </span>headers: { 'Content-Type': 'application/json' },</p>
+<p class="p1"><span class="Apple-converted-space">      </span>body: JSON.stringify({</p>
+<p class="p1"><span class="Apple-converted-space">        </span>contents: [{</p>
+<p class="p1"><span class="Apple-converted-space">          </span>role: 'user',</p>
+<p class="p1"><span class="Apple-converted-space">          </span>parts: [{ text: systemPrompt + "\n\n使用者問題：" + prompt }]</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}]</p>
+<p class="p1"><span class="Apple-converted-space">      </span>})</p>
+<p class="p1"><span class="Apple-converted-space">    </span>});</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (!response.ok) throw new Error('API Error');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const data = await response.json();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return data.candidates?.[0]?.content?.parts?.[0]?.text || "抱歉，我現在有點忙，請稍後再試。🎅";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>} catch (error) {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>console.error("Gemini API Error:", error);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return "連線發生錯誤，請檢查網路連線。";</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">// --- Main Component ---</p>
+<p class="p1">const TokyoTripApp = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const initialDayIndex = useMemo(getDayIndexByDate, []);</p>
+<p class="p2"><span class="Apple-converted-space">  </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [activeTab, setActiveTab] = useState('schedule');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [activeDay, setActiveDay] = useState(initialDayIndex);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [completedItems, setCompletedItems] = useState(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const saved = localStorage.getItem('tokyo_completed_items');</p>
+<p class="p1"><span class="Apple-converted-space">      </span>return saved ? JSON.parse(saved) : {};</p>
+<p class="p1"><span class="Apple-converted-space">    </span>} catch (e) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>return {};</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [isUserOverridingDay, setIsUserOverridingDay] = useState(false);<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [currentAlert, setCurrentAlert] = useState(null);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// States for Converter &amp; Notes</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [jpyAmount, setJpyAmount] = useState('');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [exchangeRate, setExchangeRate] = useState(0.205);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [notes, setNotes] = useState(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const saved = localStorage.getItem('tokyo_notes');</p>
+<p class="p1"><span class="Apple-converted-space">      </span>return saved ? JSON.parse(saved) : [];</p>
+<p class="p1"><span class="Apple-converted-space">    </span>} catch (e) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>return [];</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [newNote, setNewNote] = useState('');</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// States for AI Chat</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [chatMessages, setChatMessages] = useState([</p>
+<p class="p1"><span class="Apple-converted-space">    </span>{ role: 'bot', text: '你好！我是你的東京聖誕之旅 AI 導遊 🎄。關於行程、交通或翻譯都可以問我喔！' }</p>
+<p class="p1"><span class="Apple-converted-space">  </span>]);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [chatInput, setChatInput] = useState('');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [isGenerating, setIsGenerating] = useState(false);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const chatEndRef = useRef(null);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Effects</p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const tripStart = new Date(TRIP_START_DATE);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const interval = setInterval(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const today = new Date();</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const diffTime = tripStart - today;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const dayIndex = getDayIndexByDate();</p>
+<p class="p2"><span class="Apple-converted-space">      </span></p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (!isUserOverridingDay &amp;&amp; dayIndex !== activeDay &amp;&amp; dayIndex &lt; scheduleData.length) {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>if (dayIndex &gt; activeDay) {</p>
+<p class="p1"><span class="Apple-converted-space">           </span>setCurrentAlert({</p>
+<p class="p1"><span class="Apple-converted-space">            </span>type: 'success',</p>
+<p class="p1"><span class="Apple-converted-space">            </span>message: `🎉 自動切換至 Day ${dayIndex + 1} (${scheduleData[dayIndex].date})！`,</p>
+<p class="p1"><span class="Apple-converted-space">            </span>note: weatherForecast[dayIndex].note,</p>
+<p class="p1"><span class="Apple-converted-space">           </span>});</p>
+<p class="p1"><span class="Apple-converted-space">        </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>setActiveDay(dayIndex);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>}</p>
+<p class="p2"><span class="Apple-converted-space">      </span></p>
+<p class="p1"><span class="Apple-converted-space">      </span>if (diffDays &lt;= 0 &amp;&amp; currentAlert === null &amp;&amp; !isUserOverridingDay) {</p>
+<p class="p1"><span class="Apple-converted-space">         </span>setCurrentAlert({</p>
+<p class="p1"><span class="Apple-converted-space">            </span>type: 'info',</p>
+<p class="p1"><span class="Apple-converted-space">            </span>message: `今天是 Day ${dayIndex + 1} (${scheduleData[dayIndex].date})`,</p>
+<p class="p1"><span class="Apple-converted-space">            </span>note: weatherForecast[dayIndex].note,</p>
+<p class="p1"><span class="Apple-converted-space">         </span>});</p>
+<p class="p1"><span class="Apple-converted-space">      </span>}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}, 1000);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return () =&gt; clearInterval(interval);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, [activeDay, isUserOverridingDay]);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try { localStorage.setItem('tokyo_notes', JSON.stringify(notes)); } catch (e) {}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, [notes]);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>try { localStorage.setItem('tokyo_completed_items', JSON.stringify(completedItems)); } catch (e) {}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, [completedItems]);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>useEffect(() =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>chatEndRef.current?.scrollIntoView({ behavior: "smooth" });</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}, [chatMessages, activeTab]);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Handlers</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const toggleItem = (dayIndex, itemIndex) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const key = `${dayIndex}-${itemIndex}`;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setCompletedItems(prev =&gt; ({ ...prev, [key]: !prev[key] }));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const handleAddNote = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (newNote.trim()) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>setNotes([...notes, { id: Date.now(), text: newNote, checked: false }]);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>setNewNote('');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const toggleNote = (id) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setNotes(notes.map(note =&gt; note.id === id ? { ...note, checked: !note.checked } : note));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const deleteNote = (id) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setNotes(notes.filter(note =&gt; note.id !== id));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const handleSendMessage = async () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (!chatInput.trim() || isGenerating) return;</p>
+<p class="p2"><span class="Apple-converted-space">    </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>const userMsg = chatInput;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setChatInput('');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setChatMessages(prev =&gt; [...prev, { role: 'user', text: userMsg }]);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setIsGenerating(true);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>const reply = await callGeminiAPI(userMsg);</p>
+<p class="p2"><span class="Apple-converted-space">    </span></p>
+<p class="p1"><span class="Apple-converted-space">    </span>setChatMessages(prev =&gt; [...prev, { role: 'bot', text: reply }]);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setIsGenerating(false);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const generateRouteLink = (dayIndex) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const items = scheduleData[dayIndex].items.filter(item =&gt; item.mapUrl &amp;&amp; item.type !== 'rest');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (items.length &lt; 2) return '#';</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>const locations = items.map(item =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">        </span>if (item.type === 'home') return AIRBNB_HOME.routeQuery;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>try {</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const url = new URL(item.mapUrl);</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const queryParam = url.searchParams.get('query');</p>
+<p class="p1"><span class="Apple-converted-space">            </span>if (queryParam) return queryParam;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>} catch (e) {}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>return item.title;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>});</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>const origin = locations[0];</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const destination = locations[locations.length - 1];</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const waypoints = locations.slice(1, -1).join('|');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>let routeUrl = `https://www.google.com/maps/dir/?api=1&amp;travelmode=transit`;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>routeUrl += `&amp;origin=${encodeURIComponent(origin)}`;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>routeUrl += `&amp;destination=${encodeURIComponent(destination)}`;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if (waypoints) routeUrl += `&amp;waypoints=${encodeURIComponent(waypoints)}`;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>return routeUrl;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><span class="Apple-converted-space">  </span></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Render Logic</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const renderContent = () =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">    </span>switch (activeTab) {</p>
+<p class="p1"><span class="Apple-converted-space">      </span>case 'schedule':</p>
+<p class="p1"><span class="Apple-converted-space">        </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="animate-in fade-in transition-all duration-300"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="flex overflow-x-auto gap-3 no-scrollbar mb-6 pb-2 sticky top-0 bg-slate-50 pt-2 z-40 shadow-b"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{scheduleData.map((day, idx) =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;button</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>key={idx}</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>onClick={() =&gt; { setActiveDay(idx); setIsUserOverridingDay(true); }}</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>className={`flex-shrink-0 px-4 py-2 rounded-full text-sm font-bold transition-all shadow-sm ${</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>activeDay === idx<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                      </span>? 'bg-red-600 text-white shadow-md ring-2 ring-red-200'<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                      </span>: 'bg-white text-gray-500 border border-gray-100'</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>}`}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>Day {idx + 1}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="mb-4 flex justify-between items-center"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;h2 className="text-xl font-bold text-gray-800 flex items-center gap-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span className="bg-red-100 text-red-600 p-1 rounded-md text-sm"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>{scheduleData[activeDay].date}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>{scheduleData[activeDay].title}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/h2&gt;</p>
+<p class="p2"><span class="Apple-converted-space">              </span></p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;a<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>href={generateRouteLink(activeDay)}<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>target="_blank"<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>rel="noopener noreferrer"</p>
+<p class="p1"><span class="Apple-converted-space">                </span>className="flex items-center text-sm font-medium text-blue-600 bg-blue-50 p-2 rounded-xl hover:bg-blue-100 transition-colors shadow-sm"</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;Route size={16} className="mr-1" /&gt; 一鍵導航</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/a&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="space-y-4 pb-24"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{scheduleData[activeDay].items.map((item, idx) =&gt; {</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const isDone = completedItems[`${activeDay}-${idx}`];</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const transportMatch = item.desc.match(/⏱️ (.*?)。/);</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const walkMatch = item.desc.match(/🚶 (.*?)。/);</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const transportTime = transportMatch ? transportMatch[1] : '';</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const walkTime = walkMatch ? walkMatch[1] : '';</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const isHome = item.type === 'home';</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">                </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div key={idx} className="relative pl-6"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>{idx !== scheduleData[activeDay].items.length - 1 &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;div className="absolute left-[11px] top-8 w-0.5 h-full bg-gray-200"&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>)}</p>
+<p class="p2"><span class="Apple-converted-space">                    </span></p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                      </span>className={`absolute left-0 top-1 w-6 h-6 rounded-full border-2 flex items-center justify-center bg-white cursor-pointer z-10 transition-all ${</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>isDone ? 'border-green-500 text-green-500' : 'border-gray-300 text-transparent hover:border-red-400'</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>}`}</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>onClick={() =&gt; toggleItem(activeDay, idx)}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>{isDone ? &lt;CheckCircle2 size={16} /&gt; : &lt;Circle size={16} /&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div className={`p-4 rounded-2xl shadow-sm border transition-all ${isHome ? 'bg-slate-100 border-slate-300' : 'bg-white border-gray-100'} ${isDone ? 'opacity-50 grayscale' : 'hover:shadow-lg'}`}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;div className="flex justify-between items-start mb-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;div className="flex items-center gap-3"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                          </span>&lt;div className={`p-2.5 rounded-xl ${getIconColor(item.type)}`}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                            </span>{item.icon}</p>
+<p class="p1"><span class="Apple-converted-space">                          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                          </span>&lt;span className="font-bold text-lg text-gray-800 font-mono"&gt;{item.time}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>{item.mapUrl &amp;&amp; item.mapUrl !== '#' ? (</p>
+<p class="p1"><span class="Apple-converted-space">                          </span>&lt;a href={item.mapUrl} target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-red-500 p-1"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                            </span>&lt;ExternalLink size={18} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                          </span>&lt;/a&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>) : (</p>
+<p class="p1"><span class="Apple-converted-space">                          </span>&lt;MapPinOff size={18} className="text-gray-200 p-1" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>)}</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;/div&gt;</p>
+<p class="p2"><span class="Apple-converted-space">                      </span></p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;h3 className="font-bold text-gray-900 text-[15px] mb-1"&gt;{item.title}&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;p className="text-sm text-gray-500 leading-relaxed whitespace-pre-wrap"&gt;{item.desc}&lt;/p&gt;</p>
+<p class="p2"><span class="Apple-converted-space">                      </span></p>
+<p class="p1"><span class="Apple-converted-space">                      </span>{(transportTime || walkTime) &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;div className="flex text-xs mt-2 space-x-3 text-gray-500"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                           </span>{transportTime &amp;&amp; &lt;span className="flex items-center"&gt;&lt;Train size={12} className="mr-1"/&gt; 交通時間: {transportTime}&lt;/span&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                           </span>{walkTime &amp;&amp; &lt;span className="flex items-center"&gt;&lt;Map size={12} className="mr-1"/&gt; 步行時間: {walkTime}&lt;/span&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>)}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>);</p>
+<p class="p1"><span class="Apple-converted-space">              </span>})}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>case 'ai_guide':</p>
+<p class="p1"><span class="Apple-converted-space">        </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="animate-in fade-in slide-in-from-bottom-4 duration-300 h-[calc(100vh-200px)] flex flex-col"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="bg-gradient-to-r from-red-50 to-green-50 p-4 rounded-2xl mb-4 border border-red-100 shadow-sm flex items-center gap-3"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;div className="bg-white p-2 rounded-full shadow-sm"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;Bot className="text-red-500 w-6 h-6" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;h3 className="font-bold text-gray-800 text-sm"&gt;AI 隨身導遊&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                 </span>&lt;p className="text-xs text-gray-500"&gt;可以問我交通、翻譯或行程建議喔！&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">               </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="flex-1 overflow-y-auto space-y-4 pr-2 mb-4 scroll-smooth"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{chatMessages.map((msg, idx) =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div className={`max-w-[80%] p-3 rounded-2xl text-sm leading-relaxed shadow-sm ${</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>msg.role === 'user'<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                      </span>? 'bg-red-500 text-white rounded-br-none'<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                      </span>: 'bg-white border border-gray-100 text-gray-700 rounded-bl-none'</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>}`}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>{msg.text}</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{isGenerating &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="flex justify-start"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div className="bg-white border border-gray-100 p-3 rounded-2xl rounded-bl-none shadow-sm flex items-center gap-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;Loader2 className="w-4 h-4 animate-spin text-red-400" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;span className="text-xs text-gray-400"&gt;正在思考中...&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>)}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div ref={chatEndRef} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="relative"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;input<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>type="text"<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>value={chatInput}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>onChange={(e) =&gt; setChatInput(e.target.value)}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>placeholder="輸入問題 (例如：如何買地鐵票？)..."</p>
+<p class="p1"><span class="Apple-converted-space">                </span>className="w-full p-4 pr-12 rounded-2xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-red-200 shadow-sm bg-white"</p>
+<p class="p1"><span class="Apple-converted-space">                </span>onKeyPress={(e) =&gt; e.key === 'Enter' &amp;&amp; handleSendMessage()}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;button<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>onClick={handleSendMessage}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>disabled={isGenerating || !chatInput.trim()}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>className="absolute right-2 top-2 p-2 bg-red-500 text-white rounded-xl shadow-md hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all"</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;Send size={18} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>case 'converter':</p>
+<p class="p1"><span class="Apple-converted-space">        </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="animate-in fade-in slide-in-from-bottom-4 duration-300"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;Calculator className="text-red-500" /&gt; 匯率計算機</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="bg-white p-6 rounded-3xl shadow-lg border border-gray-100"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="flex justify-between items-center mb-6 bg-red-50 p-4 rounded-2xl border border-red-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="text-center w-1/3"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;span className="text-3xl block mb-1"&gt;🇯🇵&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;span className="font-bold text-gray-600"&gt;JPY&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;ArrowRightLeft className="text-red-400 animate-pulse" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="text-center w-1/3"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;span className="text-3xl block mb-1"&gt;🇹🇼&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;span className="font-bold text-gray-600"&gt;TWD&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div className="space-y-4"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;label className="text-xs font-bold text-gray-400 uppercase mb-1 block"&gt;日幣金額 (¥)&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;input<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                    </span>type="number"<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                    </span>value={jpyAmount}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>onChange={(e) =&gt; setJpyAmount(e.target.value)}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>placeholder="輸入日幣..."</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>className="w-full text-3xl font-bold text-gray-800 border-b-2 border-gray-200 focus:border-red-500 outline-none py-2 bg-transparent placeholder-gray-200"</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p2"><span class="Apple-converted-space">                </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="pt-4 border-t border-dashed border-gray-200"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;label className="text-xs font-bold text-gray-400 uppercase mb-1 block"&gt;約合台幣 (NT$)&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div className="text-4xl font-bold text-green-600"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>{jpyAmount ? Math.round(parseFloat(jpyAmount) * exchangeRate).toLocaleString() : '0'}</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="mt-6 p-3 bg-yellow-50 rounded-xl text-xs text-yellow-700 flex items-center gap-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div className="w-1.5 h-1.5 rounded-full bg-yellow-500"&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>目前設定匯率: **1 JPY = {exchangeRate} TWD**</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                   </span>&lt;label className="text-xs text-gray-400 block mb-1"&gt;自訂匯率&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                   </span>&lt;input<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                      </span>type="number"<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                      </span>step="0.001"</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>value={exchangeRate}</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>onChange={(e) =&gt; setExchangeRate(parseFloat(e.target.value))}</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>className="w-full p-2 bg-gray-100 rounded-lg text-sm"</p>
+<p class="p1"><span class="Apple-converted-space">                   </span>/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>case 'notes':</p>
+<p class="p1"><span class="Apple-converted-space">        </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="animate-in fade-in slide-in-from-bottom-4 duration-300"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;StickyNote className="text-yellow-500" /&gt; 購物 &amp; 備忘清單</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/h2&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="flex gap-2 mb-6"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;input<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>type="text"<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>value={newNote}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>onChange={(e) =&gt; setNewNote(e.target.value)}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>placeholder="新增項目 (例: 買藥妝、感冒藥)..."</p>
+<p class="p1"><span class="Apple-converted-space">                </span>className="flex-1 p-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-red-200 shadow-sm"</p>
+<p class="p1"><span class="Apple-converted-space">                </span>onKeyPress={(e) =&gt; e.key === 'Enter' &amp;&amp; handleAddNote()}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;button<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>onClick={handleAddNote}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>className="bg-red-500 text-white p-3 rounded-xl shadow-md hover:bg-red-600 active:scale-95 transition-all"</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;Plus /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="space-y-3 pb-24"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{notes.length === 0 &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div className="text-center text-gray-400 py-10"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;ShoppingBag size={48} className="mx-auto mb-2 opacity-20" /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;p&gt;目前沒有備忘項目&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>)}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{notes.map(note =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div key={note.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3 group"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                    </span>onClick={() =&gt; toggleNote(note.id)}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>className={`w-6 h-6 rounded-full border-2 flex items-center justify-center cursor-pointer transition-colors ${</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>note.checked ? 'bg-green-500 border-green-500 text-white' : 'border-gray-300 text-transparent'</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>}`}</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;CheckCircle2 size={14} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;span className={`flex-1 text-gray-700 ${note.checked ? 'line-through text-gray-400' : ''}`}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>{note.text}</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;button<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                    </span>onClick={() =&gt; deleteNote(note.id)}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>className="text-gray-300 hover:text-red-500 transition-colors p-2"</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;Trash2 size={18} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>default:</p>
+<p class="p1"><span class="Apple-converted-space">        </span>return null;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>};</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div className="min-h-screen bg-slate-50 font-sans max-w-md mx-auto shadow-2xl overflow-hidden relative pb-20"&gt;</p>
+<p class="p2"><span class="Apple-converted-space">      </span></p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* Header */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="bg-gradient-to-b from-red-700 to-red-600 text-white p-6 rounded-b-[40px] shadow-xl relative z-30 overflow-hidden"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="absolute top-0 left-0 w-full h-full pointer-events-none opacity-20"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;Snowflake className="absolute top-2 left-4 w-4 h-4 animate-pulse" style={{animationDelay: '0s'}} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;Snowflake className="absolute top-8 right-10 w-6 h-6 animate-bounce" style={{animationDelay: '1s'}} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;Snowflake className="absolute bottom-4 left-1/3 w-5 h-5 animate-pulse" style={{animationDelay: '2s'}} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="flex justify-between items-start mb-4 relative z-20"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;h1 className="text-2xl font-bold flex items-center gap-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;span className="text-3xl"&gt;🎄&lt;/span&gt; 東京聖誕行</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/h1&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;p className="text-red-100 text-sm mt-1 flex items-center gap-1"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;Clock size={14} /&gt; 2025/12/12 - 12/16</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className="bg-white/20 backdrop-blur-md px-4 py-2 rounded-2xl border border-white/30 shadow-sm"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="text-xs font-medium block text-center text-red-100"&gt;剩餘&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="text-xl font-bold"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{Math.ceil((new Date(TRIP_START_DATE) - new Date()) / (1000 * 60 * 60 * 24)) &gt; 0 ?<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">                </span>Math.ceil((new Date(TRIP_START_DATE) - new Date()) / (1000 * 60 * 60 * 24)) : 0} 天</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 flex justify-between items-center overflow-x-auto border border-white/10 no-scrollbar"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>{weatherForecast.map((weather, idx) =&gt; (</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">              </span>key={idx}<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">              </span>className={`flex flex-col items-center min-w-[60px] p-2 rounded-xl transition-all cursor-pointer ${activeDay === idx &amp;&amp; activeTab === 'schedule' ? 'bg-white/30 shadow-inner scale-105' : 'opacity-80'}`}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>onClick={() =&gt; { setActiveTab('schedule'); setActiveDay(idx); setIsUserOverridingDay(true); }}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;span className="text-[10px] text-red-100 mb-1"&gt;{weather.date}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{weather.icon}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;span className="text-[10px] mt-1 font-medium"&gt;{weather.temp}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p2"><span class="Apple-converted-space">      </span></p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* Alerts */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>{currentAlert &amp;&amp; (</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="fixed top-0 left-0 right-0 z-50 p-4 max-w-md mx-auto animate-in slide-in-from-top-full duration-500"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div className={`rounded-xl shadow-2xl p-4 flex items-start gap-3 ${currentAlert.type === 'success' ? 'bg-green-50 border border-green-200' : currentAlert.type === 'error' ? 'bg-red-50 border border-red-200' : 'bg-yellow-50 border border-yellow-200'}`}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;AlertTriangle className={`w-5 h-5 flex-shrink-0 ${currentAlert.type === 'success' ? 'text-green-600' : currentAlert.type === 'error' ? 'text-red-600' : 'text-yellow-600'}`} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div className="flex-1"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;p className="font-bold text-sm text-gray-800"&gt;{currentAlert.message}&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{currentAlert.note &amp;&amp; &lt;p className="text-xs mt-1 text-gray-600"&gt;{currentAlert.note}&lt;/p&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;button onClick={() =&gt; setCurrentAlert(null)} className="p-1 -mr-2 text-gray-400 hover:text-gray-600 transition-colors"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;X size={16} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>)}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* Main Content */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="px-4 mt-4 min-h-[500px]"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{renderContent()}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* Bottom Navigation */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 p-2 shadow-2xl z-50 rounded-t-3xl max-w-md mx-auto"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div className="flex justify-around items-end pb-2"&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;button<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>onClick={() =&gt; setActiveTab('schedule')}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>className={`flex flex-col items-center p-2 rounded-xl w-16 transition-all ${activeTab === 'schedule' ? 'text-red-600' : 'text-gray-400'}`}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;Home size={24} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="text-[10px] font-bold mt-1"&gt;行程&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/button&gt;</p>
+<p class="p2"><span class="Apple-converted-space">          </span></p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;button<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>onClick={() =&gt; setActiveTab('ai_guide')}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>className={`flex flex-col items-center justify-center p-3 rounded-full w-16 h-16 -mb-6 transition-all shadow-lg border-4 border-slate-50 ${activeTab === 'ai_guide' ? 'bg-red-500 text-white' : 'bg-white text-red-500'}`}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;Sparkles size={28} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="text-[10px] font-bold mt-0.5"&gt;AI導遊&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/button&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;button<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>onClick={() =&gt; setActiveTab('converter')}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>className={`flex flex-col items-center p-2 rounded-xl w-16 transition-all ${activeTab === 'converter' ? 'text-red-600' : 'text-gray-400'}`}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;Calculator size={24} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="text-[10px] font-bold mt-1"&gt;匯率&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/button&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;button<span class="Apple-converted-space"> </span></p>
+<p class="p1"><span class="Apple-converted-space">            </span>onClick={() =&gt; setActiveTab('notes')}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>className={`flex flex-col items-center p-2 rounded-xl w-16 transition-all ${activeTab === 'notes' ? 'text-red-600' : 'text-gray-400'}`}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;StickyNote size={24} /&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;span className="text-[10px] font-bold mt-1"&gt;備忘&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;style&gt;{`</p>
+<p class="p1"><span class="Apple-converted-space">        </span>.no-scrollbar::-webkit-scrollbar { display: none; }</p>
+<p class="p1"><span class="Apple-converted-space">        </span>.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }</p>
+<p class="p1"><span class="Apple-converted-space">        </span>@keyframes pulse { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.7; } }</p>
+<p class="p1"><span class="Apple-converted-space">        </span>.animate-pulse { animation: pulse 2s infinite; }</p>
+<p class="p1"><span class="Apple-converted-space">        </span>.shadow-b { box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05); }</p>
+<p class="p1"><span class="Apple-converted-space">      </span>`}&lt;/style&gt;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">};</p>
+<p class="p2"><br></p>
+<p class="p1">export default TokyoTripApp;</p>
+</body>
+</html>
